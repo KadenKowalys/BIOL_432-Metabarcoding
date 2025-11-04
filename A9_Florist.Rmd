@@ -1,0 +1,106 @@
+---
+title: "Assignment 9"
+output: html_document
+date: "2025-11-04"
+---
+https://github.com/KadenKowalys/BIOL_432-Metabarcoding.git
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+
+# loading data
+```{r}
+MyData<- read.csv("/Users/kadenkowalyshyn/BIOL 432/BIOL432_A9/FloristicSurvey.csv")
+```
+# load packages
+```{r}
+library(vegan)
+library(ggplot2)
+library(tidyverse)
+library(scales)
+```
+
+
+
+```{r}
+meta_cols<- c("Quadrate", "Population", "Location", "Rosettes", "Bolting", "Budding", "Bud_Flw", "Flower", "Flw_Sil", "Silique")
+meta_cols_pres<- intersect(meta_cols, names(MyData))
+species_cols<- setdiff(names(MyData), meta_cols_pres)
+```
+
+# split meta and community matrix
+```{r}
+meta<- MyData[meta_cols_pres]
+community<- MyData[species_cols]
+```
+
+
+# Make sure they are factors
+```{r}
+meta$Population<- factor(meta$Population)
+meta$Location<- factor(meta$Location)
+```
+
+# Diversity alpha metrics
+```{r}
+rich<- specnumber(community)
+shannon<- diversity(community, index = "shannon")
+```
+
+```{r}
+alpha_df<- data.frame(
+  Quadrate = if ("Quadrate" %in% names(meta)) meta$Quadrate else seq_len(nrow(MyData)),
+  Population = meta$Population,
+  Location = meta$Location,
+  Richness = rich,
+  Shannon = shannon,
+  stringsAsFactors = FALSE
+  )
+```
+
+
+```{r}
+rs<- rowSums(community)
+rs[rs == 0]<- 1
+```
+
+```{r}
+community_p<- t( t(as.matrix(community)) / rs)
+dim(community_p)
+```
+
+# Bray-Curtis & NMDS 
+```{r}
+BC<- vegdist(community_p, method = "bray")
+BC
+```
+
+```{r}
+set.seed(123)
+NMDSdat<- metaMDS(comm_prop, distance = "bray", k = 2, trymax = 100)
+```
+
+```{r}
+PDat<- data.frame(
+  NMDS1 = NMDSdat$points[,1],
+  NMDS2 = NMDSdat$points[,2]
+)
+
+PDat <- merge(PDat, meta, x="Quadrate", y="Quadrate")
+nrow(PDat)
+head(PDat)
+
+```
+
+```{r}
+ggplot(PDat, aes(x = NMDS1, y = NMDS2, colour = Location, shape = Population)) + geom_point(alpha = 0.9, size = 2.8) + labs(title = "NMDS (Bray-Curtis on row-wise proportions)",
+          subtitle = paste("Stress =", signif(NMDSdat$stress, 3)),
+          x = "NMDS1", y = "NMDS2") + 
+  theme_bw(base_size = 12)
+```
+
